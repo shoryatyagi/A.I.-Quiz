@@ -12,6 +12,8 @@ import QuizQuestion from "@/components/QuizQuestion";
 import QuizResults from "@/components/QuizResults";
 import WaitingForResults from "@/components/WaitingForResults";
 import Loader from "@/components/Loader";
+import FullscreenAttempt from "@/components/FullscreenAttempt";
+import ProctorMonitor from "@/components/ProctorMonitor";
 
 // Helper function to shuffle an array (Fisher-Yates algorithm)
 function shuffleArray(array) {
@@ -104,6 +106,9 @@ export default function ModePage() {
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isStartingQuiz, setIsStartingQuiz] = useState(false);
   const [awaitingAnswer, setAwaitingAnswer] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [endReason, setEndReason] = useState("");
+  const fullscreenExpired = useRef(false);
   const pendingAnswerRef = useRef(false);
   const connectionInterruptedRef = useRef(false);
   const quizRef = useRef(quiz);
@@ -232,6 +237,12 @@ export default function ModePage() {
         console.log("🔀 Quiz randomized and stage set to quiz");
       }
     );
+
+    newSocket.on("fullscreen-ended", () => {
+      fullscreenExpired.current = true;
+      setEndReason("fullscreen_timeout");
+      setStage(current => current === "results" ? current : "expired");
+    });
 
     newSocket.on("player-joined", ({ players: playerList }) => {
       console.log("👥 Player joined, updated player list:", playerList);
@@ -512,6 +523,7 @@ export default function ModePage() {
   };
 
   const handleAnswer = (answer, timeSpent = 0) => {
+    if (!cameraReady || fullscreenExpired.current || document.fullscreenElement !== document.documentElement) return false;
     if (!quiz?.questions?.[currentQuestion] || !Number.isInteger(answer)) return false;
     if (answer < 0 || answer >= quiz.questions[currentQuestion].options.length) return false;
     if (mode === "multiplayer" && (!socket?.connected || connectionInterruptedRef.current)) {
@@ -740,15 +752,52 @@ export default function ModePage() {
 
       case "quiz":
         return (
-          <QuizQuestion
-            question={quiz?.questions?.[currentQuestion]}
-            questionNumber={currentQuestion + 1}
-            totalQuestions={quiz?.questions?.length || 0}
-            onAnswer={handleAnswer}
-            waitingForResponse={awaitingAnswer}
+          <FullscreenAttempt
             onExit={handleReturnHome}
-          />
+            onChange={state => {
+              if (mode === "multiplayer") socket?.emit("quiz-fullscreen", { roomCode, state });
+            }}
+            onExpire={() => {
+              fullscreenExpired.current = true;
+              setEndReason("fullscreen_timeout");
+              if (mode === "multiplayer") {
+                socket?.emit("quiz-fullscreen", { roomCode, state: "expired" });
+                setStage("expired");
+              } else {
+                setStage("results");
+              }
+            }}
+          >
+            <ProctorMonitor active={stage === "quiz"} mode={mode} roomCode={roomCode} playerName={playerName}
+              onReady={() => setCameraReady(true)}
+              onCameraLost={() => {
+                fullscreenExpired.current = true;
+                setCameraReady(false);
+                setEndReason("camera_disabled");
+                if (mode === "multiplayer") {
+                  socket?.emit("quiz-camera-lost", { roomCode });
+                  setStage("expired");
+                } else {
+                  setStage("results");
+                }
+              }}
+            />
+            {cameraReady && <QuizQuestion
+              question={quiz?.questions?.[currentQuestion]}
+              questionNumber={currentQuestion + 1}
+              totalQuestions={quiz?.questions?.length || 0}
+              onAnswer={handleAnswer}
+              waitingForResponse={awaitingAnswer}
+              onExit={handleReturnHome}
+            />}
+          </FullscreenAttempt>
         );
+
+      case "expired":
+        return <section className="mx-auto max-w-lg p-6" role="status">
+          <h2 className="text-xl font-bold">Your attempt ended</h2>
+          <p className="my-3">{endReason === "camera_disabled" ? "Camera access was lost." : "Fullscreen was not restored within five seconds."} Results will appear when the room finishes.</p>
+        </section>;
 
       case "waiting":
         return (
@@ -764,7 +813,7 @@ export default function ModePage() {
         return (
           <QuizResults
             quiz={quiz.questions}
-            metadata={metadata}
+            metadata={endReason ? { ...metadata, endReason } : metadata}
             userAnswers={userAnswers}
             answerTimes={answerTimes}
             mode={mode}

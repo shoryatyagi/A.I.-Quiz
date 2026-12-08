@@ -7,7 +7,7 @@ import { Sparkles, Loader2 } from "lucide-react";
 const MIN_QUESTIONS = 5;
 const MAX_QUESTIONS = 20;
 
-export default function AIQuizGenerator({ onQuizGenerated }) {
+export default function AIQuizGenerator({ onQuizGenerated, onGenerationStart }) {
   const [quizName, setQuizName] = useState("");
   const [topic, setTopic] = useState("");
   const [numberOfQuestions, setNumberOfQuestions] = useState(10);
@@ -32,6 +32,7 @@ export default function AIQuizGenerator({ onQuizGenerated }) {
 
     if (loading) return;
 
+    const cancelFullscreen = onGenerationStart?.();
     setLoading(true);
     setError("");
 
@@ -61,6 +62,7 @@ export default function AIQuizGenerator({ onQuizGenerated }) {
 
       onQuizGenerated(data.quiz, data.metadata);
     } catch (err) {
+      cancelFullscreen?.();
       setError(err.message || "Unable to generate the quiz. Check your connection and try again.");
     } finally {
       setLoading(false);

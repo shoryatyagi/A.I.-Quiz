@@ -5,8 +5,17 @@ import { ArrowLeft } from "lucide-react";
 import PDFUploader from "./PDFUploader";
 import AIQuizGenerator from "./AIQuizGenerator";
 
-export default function QuizCreator({ onQuizGenerated, onBack }) {
+export default function QuizCreator({ onQuizGenerated, onBack, mode }) {
   const [activeTab, setActiveTab] = useState("ai"); // 'pdf' or 'ai'
+
+  function startFullscreen() {
+    if (mode !== "solo" || !document.fullscreenEnabled || document.fullscreenElement) return;
+    const root = document.documentElement;
+    const request = root.requestFullscreen().catch(() => {});
+    return () => request.then(() => {
+      if (document.fullscreenElement === root) return document.exitFullscreen().catch(() => {});
+    });
+  }
 
   return (
     <main className="container mx-auto flex-grow px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
@@ -26,7 +35,9 @@ export default function QuizCreator({ onQuizGenerated, onBack }) {
           Create a New Quiz
         </h2>
         <p className="mt-3 text-base font-semibold text-[#77718b] sm:mt-4 sm:text-lg">
-          Generate a quiz from a PDF document or using AI prompt.
+          {mode === "solo"
+            ? "Generating starts a fullscreen quiz. Once it begins, you have five seconds to restore fullscreen if you leave."
+            : "Generate a quiz from a PDF document or using an AI prompt."}
         </p>
 
         {/* Tab Selector */}
@@ -69,10 +80,10 @@ export default function QuizCreator({ onQuizGenerated, onBack }) {
         <div className="mt-8">
           <div id="quiz-source-panel" role="tabpanel" className="rounded-[1.75rem] border border-[#e9e0f7] bg-white p-4 shadow-[0_20px_55px_-36px_rgba(61,34,110,0.45)] sm:p-6 md:p-8">
             {activeTab === "pdf" && (
-              <PDFUploader onQuizGenerated={onQuizGenerated} />
+              <PDFUploader onQuizGenerated={onQuizGenerated} onGenerationStart={startFullscreen} />
             )}
             {activeTab === "ai" && (
-              <AIQuizGenerator onQuizGenerated={onQuizGenerated} />
+              <AIQuizGenerator onQuizGenerated={onQuizGenerated} onGenerationStart={startFullscreen} />
             )}
           </div>
         </div>

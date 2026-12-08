@@ -254,6 +254,9 @@ export default function QuizResults({
 
   return (
     <main className="flex-1">
+      {metadata?.endReason && <p role="status" className="mx-auto max-w-3xl rounded-lg bg-amber-50 p-4 text-amber-900">
+        {metadata.endReason === "camera_disabled" ? "Your attempt ended because camera access was lost." : "Your attempt ended because fullscreen was not restored within five seconds."} Submitted answers count toward your score.
+      </p>}
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-8 text-center">

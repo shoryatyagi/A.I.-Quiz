@@ -8,7 +8,7 @@ const MIN_QUESTIONS = 5;
 const MAX_QUESTIONS = 50;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-export default function PDFChunkUploader({ onQuizGenerated }) {
+export default function PDFChunkUploader({ onQuizGenerated, onGenerationStart }) {
   const [file, setFile] = useState(null);
   const [quizName, setQuizName] = useState("");
   const [numberOfQuestions, setNumberOfQuestions] = useState(10);
@@ -99,6 +99,7 @@ export default function PDFChunkUploader({ onQuizGenerated }) {
     }
 
     if (loading) return;
+    const cancelFullscreen = onGenerationStart?.();
     setLoading(true);
     setUploadProgress(20);
 
@@ -155,6 +156,7 @@ export default function PDFChunkUploader({ onQuizGenerated }) {
       setUploadProgress(100);
       onQuizGenerated(quiz, metadata);
     } catch (err) {
+      cancelFullscreen?.();
       console.error("Error generating quiz:", err);
       setError(err.message || "Unable to generate a quiz from this PDF. Check your connection and try again.");
     } finally {
